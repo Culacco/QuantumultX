@@ -579,6 +579,28 @@ const inRetry = currentUA && currentUA.length > 0;
 
 let link0 = typeof $resource.link == "string" ? $resource.link : ""
 let content0 = typeof $resource.content == "string" ? $resource.content : ""
+// 自动把完整配置 [dns] 段的 alias=/old/new 应用到 [server_local] 节点域名
+if (/\[server_local\]/i.test(content0) && /\[dns\]/i.test(content0)) {
+  const dnsMatch = content0.match(/\[dns\]([\s\S]*?)(?=\r?\n\[[^\]]+\]|$)/i);
+  if (dnsMatch) {
+    const aliases = [];
+    const aliasRe = /^\s*alias\s*=\s*\/([^/\s]+)\/([^/\s]+)\s*$/gmi;
+    let m;
+    while ((m = aliasRe.exec(dnsMatch[1])) !== null) {
+      aliases.push([m[1], m[2]]);
+    }
+    if (aliases.length) {
+      content0 = content0.replace(/(\[server_local\])([\s\S]*?)(?=\r?\n\[[^\]]+\]|$)/i, function (_, header, body) {
+        let updated = body;
+        for (const [oldHost, newHost] of aliases) {
+          const escaped = oldHost.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+          updated = updated.replace(new RegExp(escaped, "gi"), newHost);
+        }
+        return header + updated;
+      });
+    }
+  }
+}
 let subinfo = $resource.info
 var invalidParameter = false
 
