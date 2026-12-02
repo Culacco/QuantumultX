@@ -590,14 +590,19 @@ if (/\[server_local\]/i.test(content0) && /\[dns\]/i.test(content0)) {
       aliases.push([m[1], m[2]]);
     }
     if (aliases.length) {
-      content0 = content0.replace(/(\[server_local\])([\s\S]*?)(?=\r?\n\[[^\]]+\]|$)/i, function (_, header, body) {
-        let updated = body;
+      const serverMatch = content0.match(/(\[server_local\])([\s\S]*?)(?=\r?\n\[[^\]]+\]|$)/i);
+      if (serverMatch) {
+        let updated = serverMatch[2];
         for (const [oldHost, newHost] of aliases) {
           const escaped = oldHost.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
           updated = updated.replace(new RegExp(escaped, "gi"), newHost);
         }
-        return header + updated;
-      });
+        if (!/^(?:filter|rewrite)$/i.test(String($resource.type || ""))) {
+          content0 = serverMatch[1] + updated;
+        } else {
+          content0 = content0.replace(/(\[server_local\])([\s\S]*?)(?=\r?\n\[[^\]]+\]|$)/i, () => serverMatch[1] + updated);
+        }
+      }
     }
   }
 }
